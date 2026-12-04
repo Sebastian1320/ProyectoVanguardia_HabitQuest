@@ -1,0 +1,86 @@
+# MySQL de demostración local. Diego podrá integrar su configuración definitiva.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: habitquest-mysql-data
+  namespace: habitquest
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: habitquest-mysql
+  namespace: habitquest
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: habitquest-mysql
+  template:
+    metadata:
+      labels:
+        app: habitquest-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: habitquest-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MYSQL_USER
+              value: habitquest
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: habitquest-secrets
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_DATABASE
+              value: habitquest
+          volumeMounts:
+            - name: mysql-storage
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent'
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: mysql-storage
+          persistentVolumeClaim:
+            claimName: habitquest-mysql-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: habitquest-mysql
+  namespace: habitquest
+spec:
+  type: ClusterIP
+  selector:
+    app: habitquest-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
