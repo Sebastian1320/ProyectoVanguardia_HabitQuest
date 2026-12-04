@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: habitquest-backend
+  namespace: habitquest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: habitquest-backend
+  template:
+    metadata:
+      labels:
+        app: habitquest-backend
+    spec:
+      containers:
+        - name: backend
+          image: habitquest-backend:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DB_HOST
+              value: habitquest-mysql
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_NAME
+              value: habitquest
+            - name: DB_USER
+              value: habitquest
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: habitquest-secrets
+                  key: MYSQL_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: habitquest-secrets
+                  key: JWT_SECRET
+            - name: CORS_ORIGINS
+              value: http://localhost:5173,http://127.0.0.1:5173
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: habitquest-backend
+  namespace: habitquest
+spec:
+  type: ClusterIP
+  selector:
+    app: habitquest-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

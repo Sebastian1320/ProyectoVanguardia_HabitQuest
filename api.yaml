@@ -184,6 +184,47 @@ paths:
                 $ref: '#/components/schemas/Error'
       security:
       - bearerAuth: []
+    patch:
+      tags:
+      - Hábitos
+      summary: Actualizar uno de mis hábitos
+      description: Permite modificar nombre, descripción y frecuencia de un hábito propio.
+      parameters:
+      - name: habitoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HabitoCrear'
+      responses:
+        '200':
+          description: Hábito actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habito'
+        '401': *id002
+        '403':
+          description: No se permite modificar hábitos ajenos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Hábito no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422': *id001
+      security:
+      - bearerAuth: []
   /grupos:
     post:
       tags:
