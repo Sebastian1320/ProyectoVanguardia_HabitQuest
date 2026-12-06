@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api.js';
+import Retos from './Retos.jsx';
+import Progreso from './Gamificacion.jsx';
+import { encabezado } from './vistasRetos.js';
 
 const INITIAL_AUTH = { nombre: '', correo: '', contrasena: '' };
 const INITIAL_HABIT = { nombre: '', descripcion: '', frecuencia: 'diaria' };
@@ -92,7 +95,7 @@ export default function App() {
       })
       .finally(() => { if (active) setLoadingData(false); });
     return () => { active = false; };
-  }, [token]);
+    }, [token, view === 'perfil']); // se recarga al abrir el perfil para mostrar el XP al día
 
   async function submitAuth(event) {
     event.preventDefault();
@@ -200,18 +203,20 @@ export default function App() {
       <div className="side-label">MI ESPACIO</div>
       <nav aria-label="Secciones de usuario">
         <button className={view==='habitos'?'selected':''} onClick={()=>{setView('habitos');setFailure('');setMessage('');}}>Mis hábitos</button>
+        <button className={view==='retos'?'selected':''} onClick={()=>{setView('retos');setFailure('');setMessage('');}}>Mis retos</button>
+        <button className={view==='progreso'?'selected':''} onClick={()=>{setView('progreso');setFailure('');setMessage('');}}>Mi progreso</button>
         <button className={view==='perfil'?'selected':''} onClick={()=>{setView('perfil');setFailure('');setMessage('');}}>Mi perfil</button>
       </nav>
       <div className="side-bottom"><div className="side-note"><span className="note-marker">HQ / 01</span><strong>El progreso comienza con constancia.</strong></div><button className="logout" onClick={signOut}>Cerrar sesión</button></div>
     </aside>
     <div className="main-area">
-      <header className="topbar"><span>HABITQUEST / {view === 'habitos' ? 'MIS HÁBITOS' : 'MI PERFIL'}</span><span className="initial-avatar">{user?.nombre?.trim()?.charAt(0)?.toUpperCase() || '—'}</span></header>
+      <header className="topbar"><span>HABITQUEST / {encabezado(view, user).barra}</span><span className="initial-avatar">{user?.nombre?.trim()?.charAt(0)?.toUpperCase() || '—'}</span></header>
       <main className="content">
-        <div className="heading"><div><span className="eyebrow">TU ESPACIO PERSONAL</span><h1>{view === 'habitos' ? `Hola, ${user?.nombre?.split(' ')[0] || 'bienvenido'}` : 'Mi perfil'}</h1><p className="muted">{view==='habitos'?'Organiza tus hábitos desde un mismo lugar.':'Consulta tu información y estadísticas personales.'}</p></div></div>
+        <div className="heading"><div><span className="eyebrow">TU ESPACIO PERSONAL</span><h1>{encabezado(view, user).titulo}</h1><p className="muted">{encabezado(view, user).subtitulo}</p></div></div>
         {failure && <p role="alert" className="notice error">{failure}</p>}
         {message && <p role="status" className="notice success">{message}</p>}
         {loadingData && <p role="status" className="notice neutral">Cargando información...</p>}
-        {view==='habitos' ? <div className="main-grid">
+        {view==='retos' ? <Retos /> : view==='progreso' ? <Progreso /> : view==='habitos' ? <div className="main-grid">
           <section className="panel"><div className="panel-title"><h2>Mis hábitos</h2><span className="counter">{habits.length} registrados</span></div>
             {habits.length ? <ul className="habit-list">{habits.map(h=><li className="habit-row" key={h.id}><HabitIcon nombre={h.nombre} /><div className="habit-description"><strong>{h.nombre}</strong><small>{h.descripcion || 'Sin descripción'}</small></div><span className="frequency">{h.frecuencia}</span><button className="edit-text" type="button" disabled={loading || busyId===h.id} onClick={()=>startEdit(h)} aria-label={`Editar ${h.nombre}`}>Editar</button><button className="danger-text" type="button" disabled={busyId===h.id} onClick={()=>deleteHabit(h.id)} aria-label={`Eliminar ${h.nombre}`}>{busyId===h.id?'...':'Eliminar'}</button></li>)}</ul> : <div className="empty"><span className="empty-symbol" aria-hidden="true">＋</span><strong>Tu lista está vacía</strong><p>Agrega tu primer hábito con el formulario.</p></div>}
           </section>
