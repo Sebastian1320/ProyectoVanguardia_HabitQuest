@@ -1,4 +1,5 @@
-# Desarrollo local: MySQL y backend. El frontend se ejecuta con npm run dev.
+# Desarrollo local: MySQL, backend y frontend. Todo con: docker compose up --build
+# (también se puede correr el frontend aparte con npm run dev).
 services:
   db:
     image: mysql:8.4
@@ -43,6 +44,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Dirección de la API vista desde el navegador (se fija al construir la imagen).
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    image: habitquest-frontend:0.1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5173:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   habitquest_mysql:
