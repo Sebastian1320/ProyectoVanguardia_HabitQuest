@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .db import Base, engine
 from . import models  # noqa: F401 - registra modelos SQLAlchemy
 from . import models_retos  # noqa: F401 - registra retos y cumplimientos
-from .routers import auth, usuarios, habitos, retos
+from .routers import auth, usuarios, habitos, retos, grupos
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -19,6 +19,7 @@ app.include_router(auth.router)
 app.include_router(usuarios.router)
 app.include_router(habitos.router)
 app.include_router(retos.router)
+app.include_router(grupos.router)
 
 @app.get('/health', tags=['Sistema'])
 def health():

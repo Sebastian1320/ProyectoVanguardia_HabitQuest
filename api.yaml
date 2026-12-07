@@ -286,8 +286,8 @@ paths:
       tags:
       - Grupos
       summary: Unirse a un grupo
-      description: Para grupos privados se requiere código de invitación. La API no expone datos privados
-        a usuarios ajenos.
+      description: Para grupos privados se requiere el código de invitación que solo se entrega al creador.
+        Los datos de grupos privados no se exponen a usuarios ajenos.
       parameters:
       - name: grupoId
         in: path
@@ -298,7 +298,7 @@ paths:
           minimum: 1
       requestBody:
         required: true
-        description: Código de invitación opcional para grupos públicos
+        description: Código requerido para unirse a grupos privados.
         content:
           application/json:
             schema:
@@ -363,8 +363,8 @@ paths:
       tags:
       - Gamificación
       summary: Consultar ranking del grupo
-      description: Ranking por puntos acumulados en el período solicitado. Solo se muestra a integrantes
-        autorizados.
+      description: Ranking por puntos de cumplimientos validados en la semana calendario, mes calendario o
+        histórico. Solo se muestra a integrantes autorizados.
       parameters:
       - name: grupoId
         in: path
@@ -756,6 +756,10 @@ components:
           - 2
           - 3
           - 4
+        codigo_invitacion:
+          type: string
+          nullable: true
+          description: Se devuelve al creador del grupo privado; no se expone a los demás usuarios.
       required:
       - id
       - nombre
@@ -767,7 +771,7 @@ components:
       properties:
         codigo_invitacion:
           type: string
-          description: Opcional para grupos privados; el servidor lo valida.
+          description: Obligatorio al unirse a un grupo privado.
     RankingEntrada:
       type: object
       properties:

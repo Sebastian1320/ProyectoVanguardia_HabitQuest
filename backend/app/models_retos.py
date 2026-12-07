@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Date, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -13,9 +13,7 @@ class RetoDB(Base):
     titulo: Mapped[str] = mapped_column(String(120), nullable=False)
     descripcion: Mapped[str | None] = mapped_column(String(500), nullable=True)
     modalidad: Mapped[str] = mapped_column(String(12), nullable=False)
-    # sin ForeignKey por los momentos del avance 
-    # agregar ForeignKey('grupos.id') cuando tengamos el avance
-    grupo_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    grupo_id: Mapped[int | None] = mapped_column(ForeignKey('grupos.id', ondelete='CASCADE'), index=True, nullable=True)
     fecha_inicio: Mapped[date] = mapped_column(Date, nullable=False)
     fecha_fin: Mapped[date] = mapped_column(Date, nullable=False)
     hora_habilitacion: Mapped[str | None] = mapped_column(String(5), nullable=True)
