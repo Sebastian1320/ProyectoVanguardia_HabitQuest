@@ -51,6 +51,8 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [habits, setHabits] = useState([]);
   const [habit, setHabit] = useState(INITIAL_HABIT);
+  const [search, setSearch] = useState('');
+  const [frequency, setFrequency] = useState('todas');
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(false);
@@ -69,6 +71,7 @@ export default function App() {
     setToken(null);
     updateToken(null);
     setUser(null); setStats(null); setHabits([]);
+    setSearch(''); setFrequency('todas');
     setAuth({ ...INITIAL_AUTH }); setHabit({ ...INITIAL_HABIT }); setEditingId(null);
     setFailure(''); setMessage(''); setMode('login'); setView('habitos');
   }
@@ -172,6 +175,11 @@ export default function App() {
     finally { setBusyId(null); }
   }
 
+  const filteredHabits = habits.filter(h =>
+    (frequency === 'todas' || h.frecuencia === frequency) &&
+    `${h.nombre} ${h.descripcion || ''}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  const badges = (stats?.catalogo_insignias ?? []).filter(i => i.desbloqueada);
+
   if (!token) return (
     <main className="auth-shell">
       <section className="auth-brand">
@@ -219,11 +227,17 @@ export default function App() {
         {message && <p role="status" className="notice success">{message}</p>}
         {loadingData && <p role="status" className="notice neutral">Cargando información...</p>}
         {view==='grupos' ? <Grupos user={user} /> : view==='retos' ? <Retos /> : view==='progreso' ? <Progreso /> : view==='habitos' ? <div className="main-grid">
-          <section className="panel"><div className="panel-title"><h2>Mis hábitos</h2><span className="counter">{habits.length} registrados</span></div>
-            {habits.length ? <ul className="habit-list">{habits.map(h=><li className="habit-row" key={h.id}><HabitIcon nombre={h.nombre} /><div className="habit-description"><strong>{h.nombre}</strong><small>{h.descripcion || 'Sin descripción'}</small></div><span className="frequency">{h.frecuencia}</span><button className="edit-text" type="button" disabled={loading || busyId===h.id} onClick={()=>startEdit(h)} aria-label={`Editar ${h.nombre}`}>Editar</button><button className="danger-text" type="button" disabled={busyId===h.id} onClick={()=>deleteHabit(h.id)} aria-label={`Eliminar ${h.nombre}`}>{busyId===h.id?'...':'Eliminar'}</button></li>)}</ul> : <div className="empty"><span className="empty-symbol" aria-hidden="true">＋</span><strong>Tu lista está vacía</strong><p>Agrega tu primer hábito con el formulario.</p></div>}
+          <section className="panel"><div className="panel-title"><h2>Mis hábitos</h2><span className="counter">{filteredHabits.length} de {habits.length}</span></div>
+            <div className="habit-filters">
+              <Field label="Buscar hábitos" type="search" placeholder="Nombre o descripción" value={search} onChange={e=>setSearch(e.target.value)} />
+              <label className="field"><span>Frecuencia</span><select value={frequency} onChange={e=>setFrequency(e.target.value)}><option value="todas">Todas</option><option value="diaria">Diaria</option><option value="semanal">Semanal</option></select></label>
+            </div>
+            {loadingData ? null : filteredHabits.length ? <ul className="habit-list">{filteredHabits.map(h=><li className="habit-row" key={h.id}><HabitIcon nombre={h.nombre} /><div className="habit-description"><strong>{h.nombre}</strong><small>{h.descripcion || 'Sin descripción'}</small></div><span className="frequency">{h.frecuencia}</span><button className="edit-text" type="button" disabled={loading || busyId===h.id} onClick={()=>startEdit(h)} aria-label={`Editar ${h.nombre}`}>Editar</button><button className="danger-text" type="button" disabled={busyId===h.id} onClick={()=>deleteHabit(h.id)} aria-label={`Eliminar ${h.nombre}`}>{busyId===h.id?'...':'Eliminar'}</button></li>)}</ul> : <div className="empty"><span className="empty-symbol" aria-hidden="true">＋</span><strong>{habits.length ? 'No encontramos hábitos' : 'Tu lista está vacía'}</strong><p>{habits.length ? 'Prueba con otra búsqueda o frecuencia.' : 'Agrega tu primer hábito con el formulario.'}</p></div>}
           </section>
-          <section className="panel form-panel"><h2>{editingId !== null ? 'Editar hábito' : 'Nuevo hábito'}</h2><p className="muted">{editingId !== null ? 'Modifica los datos del hábito seleccionado.' : 'Define el hábito que deseas organizar.'}</p><form onSubmit={saveHabit} className="form-stack"><Field label="Nombre del hábito" value={habit.nombre} onChange={e=>setHabit(v=>({...v,nombre:e.target.value}))} minLength={3} maxLength={120} required placeholder="Ej. Leer 20 minutos"/><label className="field"><span>Descripción (opcional)</span><textarea value={habit.descripcion} maxLength={500} rows={3} onChange={e=>setHabit(v=>({...v,descripcion:e.target.value}))} placeholder="Escribe una breve descripción"/></label><label className="field"><span>Frecuencia</span><select value={habit.frecuencia} onChange={e=>setHabit(v=>({...v,frecuencia:e.target.value}))}><option value="diaria">Diaria</option><option value="semanal">Semanal</option></select></label><button className="primary full" disabled={loading}>{loading?'Guardando...':editingId !== null?'Guardar cambios':'Guardar hábito'}</button>{editingId !== null && <button className="secondary full" type="button" onClick={cancelEdit} disabled={loading}>Cancelar edición</button>}</form></section>
-        </div> : <div className="profile-grid"><section className="panel profile-card"><span className="profile-avatar">{user?.nombre?.trim()?.charAt(0)?.toUpperCase() || '—'}</span><h2>{user?.nombre || 'Cargando perfil...'}</h2><p>{user?.correo}</p></section><section className="panel"><h2>Mis estadísticas</h2><div className="stats-list"><div><span>XP acumulada</span><strong>{stats?.xp_total ?? user?.xp ?? 0}</strong></div><div><span>Nivel</span><strong>{stats?.nivel ?? user?.nivel ?? 1}</strong></div><div><span>Racha de días</span><strong>{stats?.racha_dias ?? 0}</strong></div><div><span>Retos completados</span><strong>{stats?.retos_completados ?? 0}</strong></div></div><p className="muted stat-foot">Los puntos y retos se actualizarán cuando se integre el módulo de gamificación del equipo.</p></section></div>}
+          <section className="panel form-panel habit-create"><div className="habit-create-heading"><HabitIcon nombre={habit.nombre}/><div><span className="eyebrow">CONSTRUYE TU RUTINA</span><h2>{editingId !== null ? 'Editar hábito' : 'Nuevo hábito'}</h2></div></div><p className="muted">{editingId !== null ? 'Modifica los datos del hábito seleccionado.' : 'Define el hábito que deseas organizar.'}</p><form onSubmit={saveHabit} className="form-stack"><Field label="Nombre del hábito" value={habit.nombre} onChange={e=>setHabit(v=>({...v,nombre:e.target.value}))} minLength={3} maxLength={120} required placeholder="Ej. Leer 20 minutos"/><label className="field"><span>Descripción (opcional)</span><textarea value={habit.descripcion} maxLength={500} rows={3} onChange={e=>setHabit(v=>({...v,descripcion:e.target.value}))} placeholder="Escribe una breve descripción"/></label><fieldset className="habit-frequency"><legend>Frecuencia</legend><div>{['diaria','semanal'].map(f=><label key={f} className={habit.frecuencia===f?'active':''}><input type="radio" name="frecuencia" value={f} checked={habit.frecuencia===f} onChange={()=>setHabit(v=>({...v,frecuencia:f}))}/><span><strong>{f==='diaria'?'Diaria':'Semanal'}</strong><small>{f==='diaria'?'Cada día':'Cada semana'}</small></span></label>)}</div></fieldset><button className="primary full" disabled={loading}>{loading?'Guardando...':editingId !== null?'Guardar cambios':'Guardar hábito'}</button>{editingId !== null && <button className="secondary full" type="button" onClick={cancelEdit} disabled={loading}>Cancelar edición</button>}</form></section>
+        </div> : <div className="profile-grid"><section className="panel profile-card"><span className="profile-avatar">{user?.nombre?.trim()?.charAt(0)?.toUpperCase() || '—'}</span><h2>{user?.nombre || 'Cargando perfil...'}</h2><p>{user?.correo}</p><span className="frequency profile-title">Nivel {stats?.nivel ?? user?.nivel ?? 1} · {stats?.titulo_nivel ?? 'Novato'}</span>
+          <div className="profile-badges"><h3>Mis insignias</h3>{badges.length ? <ul>{badges.slice(0,3).map(b=><li key={b.nombre} title={b.descripcion}><span aria-hidden="true">{b.icono}</span><small>{b.nombre}</small></li>)}</ul> : <p className="muted">{loadingData ? 'Cargando insignias...' : 'Completa retos para ganar tus primeras insignias.'}</p>}
+          <button type="button" className="secondary full" onClick={()=>{setView('progreso');setFailure('');setMessage('');}}>Ver catálogo de insignias ({badges.length}/{stats?.catalogo_insignias?.length ?? 0})</button></div></section><section className="panel"><h2>Mis estadísticas</h2><div className="stats-list"><div><span>XP acumulada</span><strong>{stats?.xp_total ?? user?.xp ?? 0}</strong></div><div><span>Nivel</span><strong>{stats?.nivel ?? user?.nivel ?? 1}</strong></div><div><span>Racha de días</span><strong>{stats?.racha_dias ?? 0}</strong></div><div><span>Retos completados</span><strong>{stats?.retos_completados ?? 0}</strong></div></div><p className="muted stat-foot">Completa tus retos para ganar experiencia, desbloquear recompensas y aumentar tu nivel.</p></section></div>}
       </main>
     </div>
   </div>;

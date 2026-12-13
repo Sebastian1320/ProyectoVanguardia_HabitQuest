@@ -14,6 +14,7 @@ from ..schemas_retos import Cumplimiento, CumplimientoCrear, MiembroProgreso, Pr
 from ..security import current_user
 
 router = APIRouter(prefix='/retos', tags=['Retos'])
+XP_POR_CUMPLIMIENTO = 10
 
 
 def estado_reto(reto: RetoDB) -> str:
@@ -30,7 +31,7 @@ def serializar_reto(reto: RetoDB) -> Reto:
         id=reto.id, creador_id=reto.creador_id, titulo=reto.titulo, descripcion=reto.descripcion,
         modalidad=reto.modalidad, grupo_id=reto.grupo_id, fecha_inicio=reto.fecha_inicio,
         fecha_fin=reto.fecha_fin, hora_habilitacion=reto.hora_habilitacion,
-        puntos_base=reto.puntos_base, estado=estado_reto(reto),
+        puntos_base=XP_POR_CUMPLIMIENTO, estado=estado_reto(reto),
     )
 
 
@@ -77,7 +78,7 @@ def crear_reto(datos: RetoCrear, user: UsuarioDB = Depends(current_user), db: Se
         creador_id=user.id, titulo=datos.titulo, modalidad=datos.modalidad, grupo_id=datos.grupo_id,
         descripcion=datos.descripcion.strip() if datos.descripcion else None,
         fecha_inicio=datos.fecha_inicio, fecha_fin=datos.fecha_fin,
-        hora_habilitacion=datos.hora_habilitacion, puntos_base=datos.puntos_base,
+        hora_habilitacion=datos.hora_habilitacion, puntos_base=XP_POR_CUMPLIMIENTO,
     )
     db.add(reto)
     db.commit()
@@ -126,10 +127,10 @@ def registrar_cumplimiento(retoId: int, datos: CumplimientoCrear,
     cumplimiento = CumplimientoDB(
         reto_id=reto.id, usuario_id=user.id, fecha=datos.fecha,
         registrado_en=gamificacion.a_utc_naive(ahora), estado='validado',
-        puntos_otorgados=reto.puntos_base, evidencia_url=datos.evidencia_url,
+        puntos_otorgados=XP_POR_CUMPLIMIENTO, evidencia_url=datos.evidencia_url,
     )
     db.add(cumplimiento)
-    gamificacion.aplicar_xp(user, reto.puntos_base)
+    gamificacion.aplicar_xp(user, XP_POR_CUMPLIMIENTO)
     try:
         db.commit()
     except IntegrityError:  # evita dos clics simultáneos: gana uno solo

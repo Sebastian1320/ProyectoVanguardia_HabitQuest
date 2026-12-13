@@ -93,6 +93,29 @@ export function TarjetasResumen({ stats, misiones }) {
   </section>;
 }
 
+function CalendarioActividad({ fechas = [] }) {
+  const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
+  const [mes, setMes] = useState(() => new Date(`${hoy.slice(0,7)}-01T12:00:00`));
+  const year = mes.getFullYear(), month = mes.getMonth();
+  const prefijo = `${year}-${String(month + 1).padStart(2,'0')}`;
+  const inicio = (new Date(year, month, 1).getDay() + 6) % 7;
+  const total = new Date(year, month + 1, 0).getDate();
+  const dias = new Set(fechas);
+  const activos = fechas.filter(f=>f.startsWith(prefijo)).length;
+  const cambiar = delta => setMes(new Date(year, month + delta, 1, 12));
+  return <section className="panel activity-panel">
+    <div className="panel-title"><h2>Calendario de actividad</h2><span className="counter">{activos} días activos</span></div>
+    <p className="muted">Días en los que completaste al menos un reto.</p>
+    <div className="activity-nav"><button type="button" className="secondary" aria-label="Mes anterior" onClick={()=>cambiar(-1)}>‹</button><strong>{mes.toLocaleDateString('es',{month:'long',year:'numeric'})}</strong><button type="button" className="secondary" aria-label="Mes siguiente" disabled={prefijo>=hoy.slice(0,7)} onClick={()=>cambiar(1)}>›</button></div>
+    <div className="activity-grid">
+      {['L','M','X','J','V','S','D'].map(d=><span className="activity-weekday" key={d}>{d}</span>)}
+      {Array.from({length:inicio},(_,i)=><span key={`empty-${i}`} aria-hidden="true"/>)}
+      {Array.from({length:total},(_,i)=>{const fecha=`${prefijo}-${String(i+1).padStart(2,'0')}`;return <span key={fecha} className={`activity-day${dias.has(fecha)?' active':''}${fecha===hoy?' today':''}`} aria-label={`${fecha}: ${dias.has(fecha)?'con actividad':'sin actividad'}`} title={`${fecha}: ${dias.has(fecha)?'con actividad':'sin actividad'}`}>{i+1}</span>;})}
+    </div>
+    <p className="activity-legend"><span aria-hidden="true"/> Reto completado · borde: hoy</p>
+  </section>;
+}
+
 export default function Progreso() {
   const [stats, setStats] = useState(null);
   const [failure, setFailure] = useState('');
@@ -117,14 +140,16 @@ export default function Progreso() {
 
   return <>
     <TarjetasResumen stats={stats} />
+    <CalendarioActividad fechas={stats.fechas_actividad ?? []} />
     <div className="main-grid">
       <section className="panel">
-        <div className="panel-title"><h2>Insignias</h2><span className="counter">{ganadas}/{insignias.length} ganadas</span></div>
+        <div className="panel-title"><h2>Catálogo de insignias</h2><span className="counter">{ganadas}/{insignias.length} ganadas</span></div>
+        <p className="muted badge-intro">Cumple los requisitos de cada insignia. Las secretas revelan su nombre y condición al ganarlas.</p>
         {insignias.length ? <ul className="insignia-grid">{insignias.map(i =>
-          <li className={`insignia-card ${i.desbloqueada ? 'ganada' : 'bloqueada'}`} key={i.nombre}>
-            <span className="insignia-icono" aria-hidden="true">{i.icono}</span>
+          <li className={`insignia-card ${i.desbloqueada ? 'ganada' : 'bloqueada'}${i.secreta ? ' secreta' : ''}`} key={i.nombre}>
+            <span className="insignia-icono" aria-hidden="true"><span>{i.icono}</span>{!i.desbloqueada && <b>?</b>}</span>
             <div><strong>{i.nombre}</strong><small>{i.descripcion}</small></div>
-            <span className="tag">{i.desbloqueada ? 'Ganada' : 'Bloqueada'}</span>
+            <span className="tag">{i.desbloqueada ? 'Ganada' : i.secreta ? 'Secreta' : 'Bloqueada'}</span>
           </li>)}</ul>
           : <div className="empty"><span className="empty-symbol" aria-hidden="true">★</span><strong>Aún no hay insignias para mostrar</strong><p>Cumple retos para empezar a ganarlas.</p></div>}
       </section>

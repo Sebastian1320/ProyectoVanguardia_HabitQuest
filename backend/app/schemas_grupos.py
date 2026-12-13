@@ -39,6 +39,10 @@ class UnirseGrupo(BaseModel):
     codigo_invitacion: str | None = Field(default=None, min_length=1, max_length=32)
 
 
+class UnirsePorCodigo(BaseModel):
+    codigo_invitacion: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class MensajeGrupo(BaseModel):
     mensaje: str
 

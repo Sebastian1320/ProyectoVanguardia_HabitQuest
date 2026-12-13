@@ -12,7 +12,7 @@ from ..db import get_db
 from ..models import GrupoDB, UsuarioDB, grupo_miembros
 from ..models_retos import CumplimientoDB, RetoDB
 from ..schemas import Usuario
-from ..schemas_grupos import Grupo, GrupoCrear, MensajeGrupo, Ranking, RankingEntrada, UnirseGrupo
+from ..schemas_grupos import Grupo, GrupoCrear, MensajeGrupo, Ranking, RankingEntrada, UnirseGrupo, UnirsePorCodigo
 from ..security import current_user
 
 router = APIRouter(prefix='/grupos', tags=['Grupos'])
@@ -86,6 +86,33 @@ def listar_grupos(
     return [serializar_grupo(grupo, user) for grupo in grupos]
 
 
+def agregar_miembro(db: Session, grupo: GrupoDB, user: UsuarioDB) -> None:
+    if es_miembro(grupo, user):
+        raise HTTPException(status_code=409, detail='Ya perteneces a este grupo')
+    grupo.miembros.append(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail='Ya perteneces a este grupo')
+
+
+@router.post('/unirse', response_model=Grupo)
+def unirse_por_codigo(
+    datos: UnirsePorCodigo,
+    user: UsuarioDB = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    grupo = db.scalar(select(GrupoDB).options(selectinload(GrupoDB.miembros)).where(
+        GrupoDB.visibilidad == 'privado', GrupoDB.codigo_invitacion == datos.codigo_invitacion))
+    # MySQL puede comparar cadenas sin distinguir mayúsculas; el código debe coincidir exactamente.
+    if grupo is None or not secrets.compare_digest(grupo.codigo_invitacion or '', datos.codigo_invitacion):
+        raise HTTPException(status_code=404, detail='Código de invitación inválido')
+    agregar_miembro(db, grupo, user)
+    db.refresh(grupo)
+    return serializar_grupo(grupo, user)
+
+
 @router.post('/{grupo_id}/unirse', response_model=MensajeGrupo)
 def unirse_grupo(
     grupo_id: int,
@@ -95,17 +122,10 @@ def unirse_grupo(
 ):
     grupo = obtener_grupo(db, grupo_id)
     if grupo.visibilidad == 'privado' and not secrets.compare_digest(
-        grupo.codigo_invitacion or '', datos.codigo_invitacion or ''
+        (grupo.codigo_invitacion or '').encode(), (datos.codigo_invitacion or '').encode()
     ):
         raise HTTPException(status_code=403, detail='Código de invitación inválido')
-    if es_miembro(grupo, user):
-        raise HTTPException(status_code=409, detail='Ya perteneces a este grupo')
-    grupo.miembros.append(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=409, detail='Ya perteneces a este grupo')
+    agregar_miembro(db, grupo, user)
     return MensajeGrupo(mensaje='Te has unido al grupo')
 
 

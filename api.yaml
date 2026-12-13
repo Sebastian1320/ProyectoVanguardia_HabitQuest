@@ -2,10 +2,12 @@ openapi: 3.0.3
 info:
   title: HabitQuest - API REST de hábitos gamificados
   version: 1.0.0
-  description: Endpoints planeados para la API de HabitQuest
+  description: API de HabitQuest para hábitos, retos, grupos y gamificación
 servers:
 - url: http://localhost:8000
-  description: Servidor local de desarrollo (cuando se implemente)
+  description: Servidor local de desarrollo
+- url: http://localhost:30080
+  description: Backend en Rancher (NodePort)
 tags:
 - name: Autenticación
   description: Registro y acceso
@@ -103,7 +105,7 @@ paths:
     get:
       tags:
       - Usuarios
-      summary: Consultar XP, nivel, racha e insignias
+      summary: Consultar XP, nivel, racha, insignias y fechas de actividad
       responses:
         '200':
           description: Estadísticas personales
@@ -331,6 +333,32 @@ paths:
                 $ref: '#/components/schemas/Error'
       security:
       - bearerAuth: []
+  /grupos/unirse:
+    post:
+      tags: [Grupos]
+      summary: Unirse a un grupo privado mediante código
+      description: No requiere identificador del grupo. El código debe coincidir exactamente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnirsePorCodigo'
+      responses:
+        '200':
+          description: Unión confirmada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grupo'
+        '401': *id007
+        '404': *id009
+        '409':
+          description: El usuario ya pertenece al grupo
+        '422':
+          description: Código con formato inválido
+      security:
+      - bearerAuth: []
   /grupos/{grupoId}/miembros:
     get:
       tags:
@@ -401,7 +429,7 @@ paths:
       - Retos
       summary: Crear reto individual o grupal
       description: Si modalidad es grupal, grupo_id es obligatorio. El servidor valida pertenencia, fechas
-        y reglas del reto.
+        y reglas del reto. La recompensa es fija de 10 XP por cumplimiento diario, asignada por el servidor.
       requestBody:
         required: true
         description: Datos de la solicitud
@@ -455,7 +483,7 @@ paths:
           type: integer
       responses:
         '200':
-          description: Listado de retos accesibles
+          description: Listado de retos accesibles (lista vacía si no hay retos)
           content:
             application/json:
               schema:
@@ -501,7 +529,7 @@ paths:
       - Cumplimientos
       summary: Registrar cumplimiento de reto
       description: Un registro por usuario, reto y fecha. El servidor determina hora y orden de llegada;
-        los puntos no se aceptan desde el cliente. La verificación de evidencia y la asignación de puntos
+        los puntos no se aceptan desde el cliente; cada cumplimiento válido otorga 10 XP. La verificación de evidencia y la asignación de puntos
         son reglas del backend.
       parameters:
       - name: retoId
@@ -559,6 +587,36 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Cumplimiento'
+        '401': *ret001
+        '403': *ret002
+        '404': *ret003
+      security:
+      - bearerAuth: []
+  /retos/{retoId}/progreso-grupal:
+    get:
+      tags:
+      - Retos
+      summary: Consultar progreso del equipo en un reto grupal
+      parameters:
+      - name: retoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Progreso y rachas del equipo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgresoGrupal'
+        '400':
+          description: El reto no es grupal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401': *ret001
         '403': *ret002
         '404': *ret003
@@ -709,6 +767,33 @@ components:
           example:
           - Primera misión
           - Tres días seguidos
+        racha_maxima:
+          type: integer
+        xp_nivel_actual:
+          type: integer
+        xp_para_siguiente:
+          type: integer
+        recompensas:
+          type: array
+          items:
+            type: string
+        titulo_nivel:
+          type: string
+        catalogo_insignias:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsigniaEstado'
+        catalogo_recompensas:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecompensaEstado'
+        fechas_actividad:
+          type: array
+          description: Fechas únicas de cumplimientos validados del usuario, ordenadas cronológicamente.
+          items:
+            type: string
+            format: date
+          example: ['2026-12-12', '2026-12-13']
       required:
       - usuario_id
       - xp_total
@@ -716,6 +801,46 @@ components:
       - retos_completados
       - racha_dias
       - insignias
+    InsigniaEstado:
+      type: object
+      required: [nombre, icono, descripcion, desbloqueada]
+      properties:
+        nombre: {type: string}
+        icono: {type: string}
+        descripcion: {type: string}
+        desbloqueada: {type: boolean}
+        secreta: {type: boolean, default: false, description: "Oculta el nombre y el requisito reales hasta desbloquearse."}
+    RecompensaEstado:
+      type: object
+      required: [nombre, icono, nivel, desbloqueada]
+      properties:
+        nombre: {type: string}
+        icono: {type: string}
+        nivel: {type: integer}
+        desbloqueada: {type: boolean}
+    MiembroProgreso:
+      type: object
+      required: [usuario_id, nombre, cumplio_hoy, dias_cumplidos]
+      properties:
+        usuario_id: {type: integer}
+        nombre: {type: string}
+        cumplio_hoy: {type: boolean}
+        dias_cumplidos: {type: integer}
+    ProgresoGrupal:
+      type: object
+      required: [reto_id, grupo_id, grupo_nombre, total_miembros, cumplieron_hoy, racha_grupo, racha_grupo_maxima, miembros]
+      properties:
+        reto_id: {type: integer}
+        grupo_id: {type: integer}
+        grupo_nombre: {type: string}
+        total_miembros: {type: integer}
+        cumplieron_hoy: {type: integer}
+        racha_grupo: {type: integer}
+        racha_grupo_maxima: {type: integer}
+        miembros:
+          type: array
+          items:
+            $ref: '#/components/schemas/MiembroProgreso'
     GrupoCrear:
       type: object
       properties:
@@ -772,6 +897,15 @@ components:
         codigo_invitacion:
           type: string
           description: Obligatorio al unirse a un grupo privado.
+    UnirsePorCodigo:
+      type: object
+      required: [codigo_invitacion]
+      properties:
+        codigo_invitacion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_-]+$'
     RankingEntrada:
       type: object
       properties:
@@ -833,6 +967,7 @@ components:
       - mensaje
     RetoCrear:
       type: object
+      additionalProperties: false
       properties:
         titulo: &ret005
           type: string
@@ -865,16 +1000,11 @@ components:
           description: Hora local HH:MM desde la cual se puede registrar cumplimiento.
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           example: 05:00
-        puntos_base: &ret012
-          type: integer
-          minimum: 0
-          example: 5
       required:
       - titulo
       - modalidad
       - fecha_inicio
       - fecha_fin
-      - puntos_base
     Reto:
       type: object
       properties:
@@ -891,7 +1021,12 @@ components:
         fecha_inicio: *ret009
         fecha_fin: *ret010
         hora_habilitacion: *ret011
-        puntos_base: *ret012
+        puntos_base:
+          type: integer
+          enum: [10]
+          readOnly: true
+          description: XP fijos por cumplimiento asignados por el servidor.
+          example: 10
         estado:
           type: string
           enum:
@@ -910,6 +1045,7 @@ components:
       - estado
     CumplimientoCrear:
       type: object
+      additionalProperties: false
       properties:
         fecha:
           type: string
@@ -952,7 +1088,8 @@ components:
         puntos_otorgados:
           type: integer
           minimum: 0
-          example: 0
+          description: 10 XP por cada nuevo cumplimiento válido. Los registros históricos conservan sus puntos.
+          example: 10
       required:
       - id
       - reto_id

@@ -7,6 +7,7 @@ from .schemas import Estadisticas
 
 
 class RetoCrear(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     titulo: str = Field(min_length=3, max_length=120, examples=['Despertarse temprano'])
     descripcion: str | None = Field(default=None, max_length=500)
     modalidad: Literal['individual', 'grupal']
@@ -14,7 +15,6 @@ class RetoCrear(BaseModel):
     fecha_inicio: date
     fecha_fin: date
     hora_habilitacion: str | None = Field(default=None, pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$', examples=['05:00'])
-    puntos_base: int = Field(ge=0, le=1000)
 
     @field_validator('titulo')
     @classmethod
@@ -46,11 +46,12 @@ class Reto(BaseModel):
     fecha_inicio: date
     fecha_fin: date
     hora_habilitacion: str | None = None
-    puntos_base: int
+    puntos_base: Literal[10] = Field(description="XP fijos por cumplimiento, asignados por el servidor")
     estado: Literal['programado', 'activo', 'finalizado']
 
 
 class CumplimientoCrear(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     fecha: date
     evidencia_url: str | None = Field(default=None, max_length=500, pattern=r'^https?://\S+$')
 
@@ -70,6 +71,7 @@ class InsigniaEstado(BaseModel):
     icono: str
     descripcion: str
     desbloqueada: bool
+    secreta: bool = False
 
 
 class RecompensaEstado(BaseModel):
@@ -88,6 +90,7 @@ class EstadisticasCompletas(Estadisticas):
     titulo_nivel: str = 'Novato'
     catalogo_insignias: list[InsigniaEstado] = []
     catalogo_recompensas: list[RecompensaEstado] = []
+    fechas_actividad: list[date] = Field(default_factory=list)
 
 
 

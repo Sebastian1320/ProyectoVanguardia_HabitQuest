@@ -15,14 +15,14 @@ function errorText(error) {
 export default function Grupos({ user }) {
   const [groups, setGroups] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [ranking, setRanking] = useState(null);
-  const [canViewRanking, setCanViewRanking] = useState(false);
+  const [details, setDetails] = useState(null);
+  const [detailsError, setDetailsError] = useState('');
+  const [retryDetails, setRetryDetails] = useState(0);
   const [period, setPeriod] = useState('semanal');
   const [groupFilter, setGroupFilter] = useState('todos');
   const [groupSearch, setGroupSearch] = useState('');
   const [form, setForm] = useState(GRUPO_INICIAL);
-  const [privateInvite, setPrivateInvite] = useState({ grupo_id: '', codigo_invitacion: '' });
+  const [privateInvite, setPrivateInvite] = useState('');
   const [failure, setFailure] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -49,31 +49,29 @@ export default function Grupos({ user }) {
 
   useEffect(() => {
     if (selectedId === null) {
-      setMembers([]);
-      setRanking(null);
-      setCanViewRanking(false);
+      setDetails(null);
+      setDetailsError('');
+      setLoadingDetails(false);
       return undefined;
     }
     let active = true;
     const selectedGroup = groups.find(group => group.id === selectedId);
     const isMember = Boolean(user && selectedGroup?.miembros.includes(user.id));
     setLoadingDetails(true);
-    setCanViewRanking(isMember);
+    setDetailsError('');
     Promise.all([
       api(`/grupos/${selectedId}/miembros`),
       isMember ? api(`/grupos/${selectedId}/ranking?periodo=${period}`) : Promise.resolve(null)
     ]).then(([memberList, groupRanking]) => {
       if (!active) return;
-      setMembers(memberList);
-      setRanking(groupRanking);
-      setFailure('');
+      setDetails({ id: selectedId, period, userId: user?.id, members: memberList, ranking: groupRanking, canViewRanking: isMember });
     }).catch(error => {
-      if (active) setFailure(errorText(error));
+      if (active) setDetailsError(errorText(error));
     }).finally(() => {
       if (active) setLoadingDetails(false);
     });
     return () => { active = false; };
-  }, [selectedId, period, groups, user]);
+  }, [selectedId, period, groups, user?.id, retryDetails]);
 
   async function createGroup(event) {
     event.preventDefault();
@@ -122,19 +120,20 @@ export default function Grupos({ user }) {
     event.preventDefault();
     setFailure('');
     setMessage('');
-    const grupoId = Number(privateInvite.grupo_id);
-    if (!Number.isSafeInteger(grupoId) || grupoId < 1) {
-      setFailure('Ingresa un identificador de grupo válido.');
+    if (!privateInvite.trim()) {
+      setFailure('Ingresa el código de invitación.');
       return;
     }
     setJoiningId('private');
     try {
-      await api(`/grupos/${grupoId}/unirse`, {
+      const group = await api('/grupos/unirse', {
         method: 'POST',
-        body: JSON.stringify({ codigo_invitacion: privateInvite.codigo_invitacion.trim() })
+        body: JSON.stringify({ codigo_invitacion: privateInvite.trim() })
       });
-      await loadGroups(grupoId);
-      setPrivateInvite({ grupo_id: '', codigo_invitacion: '' });
+      await loadGroups(group.id);
+      setGroupFilter('mios');
+      setGroupSearch('');
+      setPrivateInvite('');
       setMessage('Te uniste al grupo privado.');
     } catch (error) {
       setFailure(errorText(error));
@@ -143,7 +142,14 @@ export default function Grupos({ user }) {
     }
   }
 
-  const selected = groups.find(group => group.id === selectedId);
+  const requested = groups.find(group => group.id === selectedId);
+  // Mantener juntos el título, los integrantes y el ranking hasta recibir la nueva consulta.
+  const previous = details && details.userId === user?.id && groups.find(group => group.id === details.id);
+  const selected = requested && (previous || requested);
+  const members = previous ? details.members : [];
+  const ranking = previous ? details.ranking : null;
+  const canViewRanking = previous && details.canViewRanking;
+  const updating = Boolean(requested && (loadingDetails || (!detailsError && (!previous || details.id !== selectedId || details.period !== period))));
   const visibleGroups = groups.filter(group => {
     const member = Boolean(user && group.miembros.includes(user.id));
     const matchesFilter = groupFilter === 'todos'
@@ -194,10 +200,9 @@ export default function Grupos({ user }) {
       </form>
       <div className="private-join">
         <h3>Unirse a un grupo privado</h3>
-        <p className="muted">Necesitas el identificador del grupo y su código de invitación.</p>
+        <p className="muted">Ingresa el código de invitación que te compartieron.</p>
         <form className="form-stack" onSubmit={joinPrivateGroup}>
-          <label className="field"><span>Identificador del grupo</span><input type="number" min="1" step="1" value={privateInvite.grupo_id} onChange={event => setPrivateInvite(current => ({ ...current, grupo_id: event.target.value }))} required /></label>
-          <label className="field"><span>Código de invitación</span><input value={privateInvite.codigo_invitacion} onChange={event => setPrivateInvite(current => ({ ...current, codigo_invitacion: event.target.value }))} maxLength={32} required /></label>
+          <label className="field"><span>Código de invitación</span><input value={privateInvite} onChange={event => setPrivateInvite(event.target.value)} maxLength={32} required /></label>
           <button className="secondary full" disabled={joiningId !== null}>{joiningId === 'private' ? 'Uniéndote...' : 'Unirme al grupo privado'}</button>
         </form>
       </div>
@@ -212,9 +217,11 @@ export default function Grupos({ user }) {
           <label className="period-picker"><span>Ranking</span><select value={period} onChange={event => setPeriod(event.target.value)}>{PERIODOS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         </div>
         {selected.descripcion && <p className="muted">{selected.descripcion}</p>}
-        {selected.codigo_invitacion && <p className="invite-code"><strong>Invita con grupo #{selected.id}:</strong> <code>{selected.codigo_invitacion}</code></p>}
-        {loadingDetails ? <p role="status" className="notice neutral">Cargando integrantes y puntos...</p> : <>
-          <div className="group-columns">
+        {selected.codigo_invitacion && <p className="invite-code"><strong>Código de invitación:</strong> <code>{selected.codigo_invitacion}</code></p>}
+        <div className="group-update-status" role="status">
+          {updating ? <span>Actualizando {requested.nombre}…</span> : detailsError ? <span>{detailsError} {previous && 'Se muestran los últimos datos cargados.'} <button type="button" className="secondary" onClick={() => setRetryDetails(value => value + 1)}>Reintentar</button></span> : null}
+        </div>
+        {previous ? <div className="group-columns" aria-busy={updating}>
             <div><h3>Integrantes <span className="counter">{members.length}</span></h3>
               {members.length ? <ul className="member-list">{members.map(member => <li className={member.id === user?.id ? 'current-user' : ''} key={member.id}>
                 <span className="member-avatar">{member.nombre.trim().charAt(0).toUpperCase()}</span>
@@ -224,7 +231,7 @@ export default function Grupos({ user }) {
             </div>
             <div><h3>Ranking del grupo</h3>
               {!canViewRanking ? <p className="muted">Únete al grupo para consultar su ranking.</p> : ranking?.participantes.length ? <>
-                <p className="ranking-caption">Quienes más avanzaron · {PERIODOS.find(([value]) => value === period)?.[1].toLocaleLowerCase('es')}</p>
+                <p className="ranking-caption">Quienes más avanzaron · {PERIODOS.find(([value]) => value === details.period)?.[1].toLocaleLowerCase('es')}</p>
                 <ol className={`podium-grid podium-count-${podium.length}`} aria-label="Podio de participantes">
                   {[podium[1], podium[0], podium[2]].filter(Boolean).map(entry => <li className={`podium-card place-${entry.posicion}${entry.usuario_id === user?.id ? ' current-user' : ''}`} key={entry.usuario_id}>
                     <span className="podium-medal" aria-hidden="true">{entry.posicion === 1 ? '🥇' : entry.posicion === 2 ? '🥈' : '🥉'}</span>
@@ -239,8 +246,7 @@ export default function Grupos({ user }) {
                 </li>)}</ol>}
               </> : <p className="muted">Todavía no hay puntos en este período.</p>}
             </div>
-          </div>
-        </>}
+          </div> : <div className="group-columns group-initial-load" aria-busy={updating}><p className="muted">{detailsError && !updating ? 'No se pudieron cargar los detalles.' : 'Cargando integrantes y puntos…'}</p></div>}
       </> : <div className="empty"><strong>Selecciona un grupo</strong><p>Elige uno de la lista para ver sus integrantes y puntos.</p></div>}
     </section>
   </div></div>;

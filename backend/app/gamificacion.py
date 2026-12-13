@@ -30,6 +30,12 @@ INSIGNIAS = [
     ('Veterano (25 retos)', '🏅', 'Completa 25 retos en total', lambda total, racha: total >= 25),
 ]
 
+# Insignias secretas: se calculan con los mismos cumplimientos y rachas.
+SECRETAS = [
+    ('Doble dígito', '💎', 'Registra 10 cumplimientos validados', lambda total, racha: total >= 10),
+    ('Voluntad de acero', '🛡️', 'Cumple retos durante 14 días seguidos', lambda total, racha: racha >= 14),
+]
+
 # (nivel mínimo, título que se muestra junto al nivel)
 TITULOS = [(1, 'Novato'), (3, 'Aprendiz'), (5, 'Constante'), (8, 'Experto'), (10, 'Maestro de hábitos')]
 
@@ -82,7 +88,8 @@ def estadisticas(db: Session, user: UsuarioDB) -> EstadisticasCompletas:
         retos_completados=total,
         racha_dias=actual,
         racha_maxima=maxima,
-        insignias=[nombre for nombre, _, _, gana in INSIGNIAS if gana(total, maxima)],
+        fechas_actividad=sorted(fechas),
+        insignias=[nombre for nombre, _, _, gana in INSIGNIAS + SECRETAS if gana(total, maxima)],
         xp_nivel_actual=user.xp % XP_POR_NIVEL,
         xp_para_siguiente=XP_POR_NIVEL,
         recompensas=[nombre for nivel, _, nombre in RECOMPENSAS if user.nivel >= nivel],
@@ -90,6 +97,12 @@ def estadisticas(db: Session, user: UsuarioDB) -> EstadisticasCompletas:
         catalogo_insignias=[
             InsigniaEstado(nombre=nombre, icono=icono, descripcion=descripcion, desbloqueada=gana(total, maxima))
             for nombre, icono, descripcion, gana in INSIGNIAS
+        ] + [
+            InsigniaEstado(nombre=nombre if ganada else f'Insignia secreta {n}', icono=icono,
+                           descripcion=descripcion if ganada else 'Descubre cómo conseguirla.',
+                           desbloqueada=ganada, secreta=True)
+            for n, (nombre, icono, descripcion, gana) in enumerate(SECRETAS, 1)
+            for ganada in [gana(total, maxima)]
         ],
         catalogo_recompensas=[
             RecompensaEstado(nombre=nombre, icono=icono, nivel=nivel, desbloqueada=user.nivel >= nivel)

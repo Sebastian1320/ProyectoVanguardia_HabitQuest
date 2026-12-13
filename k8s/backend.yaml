@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: habitquest-backend:0.1.0
+          image: sebastian1320/habitquest-backend:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -39,7 +39,7 @@ spec:
                   name: habitquest-secrets
                   key: JWT_SECRET
             - name: CORS_ORIGINS
-              value: http://localhost:5173,http://127.0.0.1:5173
+              value: http://localhost:5173,http://127.0.0.1:5173,http://localhost:30081,http://127.0.0.1:30081
           readinessProbe:
             httpGet:
               path: /health
@@ -67,10 +67,11 @@ metadata:
   name: habitquest-backend
   namespace: habitquest
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app: habitquest-backend
   ports:
     - name: http
       port: 8000
       targetPort: 8000
+      nodePort: 30080

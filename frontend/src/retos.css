@@ -62,7 +62,13 @@
 .insignia-card small{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
 .insignia-card.ganada{border-color:#5b4b8c;background:linear-gradient(160deg,#2a2342,var(--surface-raised))}
 .insignia-card.bloqueada{border-style:dashed}
-.insignia-card.bloqueada .insignia-icono,.reto-reward.bloqueada .habit-icon{filter:grayscale(1) opacity(.6)}
+.reto-reward.bloqueada .habit-icon{filter:grayscale(1) opacity(.6)}
+.badge-intro{font-size:12px;margin:12px 0 0}
+.insignia-icono{position:relative}
+.insignia-card.bloqueada .insignia-icono{background:var(--surface-input)}
+.insignia-card.bloqueada .insignia-icono>span{filter:grayscale(1) brightness(0) invert(.35);opacity:.8}
+.insignia-icono b{position:absolute;right:2px;bottom:1px;font-size:11px;color:var(--accent-text);background:var(--accent-soft);border-radius:50%;width:15px;text-align:center}
+.insignia-card.secreta.bloqueada{border-color:#5b4b8c}
 .reto-reward .habit-icon{font-size:20px}
 .rt-siguiente{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:12px}
 .rt-siguiente strong{color:var(--text)}

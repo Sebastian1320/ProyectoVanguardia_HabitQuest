@@ -12,7 +12,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)  # Demo; en producción usar migraciones
     yield
 
-app = FastAPI(title='HabitQuest API', version='0.1.0', description='Autenticacion, usuarios y habitos con MySQL', lifespan=lifespan)
+app = FastAPI(title='HabitQuest API', version='0.1.0', description='Autenticación, hábitos, grupos, retos y gamificación con MySQL', lifespan=lifespan)
 origins = os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',')
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
 app.include_router(auth.router)

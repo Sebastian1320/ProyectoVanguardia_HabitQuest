@@ -23,7 +23,7 @@ const diasEntre = (inicio, fin) => Math.round((aFecha(fin) - aFecha(inicio)) / 8
 
 const formularioInicial = () => ({
   titulo: '', descripcion: '', fecha_inicio: fechaHoy(), fecha_fin: sumarDias(fechaHoy(), 6),
-  hora_habilitacion: '', puntos_base: 10, modalidad: 'individual', grupo_id: ''
+  hora_habilitacion: '', modalidad: 'individual', grupo_id: ''
 });
 const errorText = e => (e instanceof Error ? e.message : 'No se pudo completar la operación');
 
@@ -86,6 +86,7 @@ export default function Retos() {
   const [form, setForm] = useState(formularioInicial);
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [celebracion, setCelebracion] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -93,18 +94,21 @@ export default function Retos() {
 
   const cargar = useCallback(async () => {
     setLoading(true);
+    setFailure('');
+    setLoadFailed(false);
     try {
-      const [lista, est, grupos] = await Promise.all([api('/retos'), api('/usuarios/me/estadisticas'), api('/grupos').catch(() => [])]);
+      const [lista, est, grupos] = await Promise.all([api('/retos'), api('/usuarios/me/estadisticas'), api('/grupos?solo_mios=true')]);
       const [historiales, equipos] = await Promise.all([
-        Promise.all(lista.map(r => api(`/retos/${r.id}/cumplimientos`).catch(() => []))),
-        Promise.all(lista.map(r => (r.modalidad === 'grupal' ? api(`/retos/${r.id}/progreso-grupal`).catch(() => null) : null)))
+        Promise.all(lista.map(r => api(`/retos/${r.id}/cumplimientos`))),
+        Promise.all(lista.map(r => (r.modalidad === 'grupal' ? api(`/retos/${r.id}/progreso-grupal`) : null)))
       ]);
       setRetos(lista);
       setStats(est);
-      setMisGrupos(grupos.filter(g => g.miembros.includes(est.usuario_id)));
+      setMisGrupos(grupos);
       setHechos(Object.fromEntries(lista.map((r, i) => [r.id, historiales[i]])));
       setProgresos(Object.fromEntries(lista.map((r, i) => [r.id, equipos[i]])));
     } catch (e) {
+      setLoadFailed(true);
       setFailure(errorText(e));
     } finally {
       setLoading(false);
@@ -116,20 +120,18 @@ export default function Retos() {
   async function crearReto(event) {
     event.preventDefault(); setFailure(''); setMessage('');
     const titulo = form.titulo.trim();
-    const puntos = Number(form.puntos_base);
     if (titulo.length < 3 || titulo.length > 120) { setFailure('El título debe contener entre 3 y 120 caracteres.'); return; }
     if (form.descripcion.length > 500) { setFailure('La descripción no puede superar los 500 caracteres.'); return; }
     if (!form.fecha_inicio || !form.fecha_fin) { setFailure('Elige la fecha de inicio y la fecha de fin.'); return; }
     if (form.fecha_fin < form.fecha_inicio) { setFailure('La fecha de fin no puede ser anterior a la de inicio.'); return; }
     if (form.modalidad === 'grupal' && !form.grupo_id) { setFailure('Elige el grupo al que pertenece el reto.'); return; }
-    if (!Number.isInteger(puntos) || puntos < 0 || puntos > 1000) { setFailure('Los puntos deben ser un número entero entre 0 y 1000.'); return; }
     setSaving(true);
     try {
       await api('/retos', { method: 'POST', body: JSON.stringify({
         titulo, descripcion: form.descripcion.trim() || null, modalidad: form.modalidad,
         grupo_id: form.modalidad === 'grupal' ? Number(form.grupo_id) : null,
         fecha_inicio: form.fecha_inicio, fecha_fin: form.fecha_fin,
-        hora_habilitacion: form.hora_habilitacion || null, puntos_base: puntos
+        hora_habilitacion: form.hora_habilitacion || null
       }) });
       setForm(formularioInicial());
       setMessage('Reto creado correctamente.');
@@ -185,6 +187,7 @@ export default function Retos() {
       <section className="panel">
         <div className="panel-title"><h2>Mis retos</h2><span className="counter">{retos.length} registrados</span></div>
         {loading ? <p role="status" className="notice neutral">Cargando información...</p>
+          : loadFailed && !retos.length ? <p className="muted">No se pudo cargar la lista. <button type="button" className="secondary" onClick={cargar}>Reintentar</button></p>
           : retos.length ? <ul className="habit-list">{retos.map(r => {
             const completadoHoy = cumplidoHoy(r);
             const boton = botonDelReto(r, completadoHoy);
@@ -215,7 +218,7 @@ export default function Retos() {
 
       <section className="panel form-panel">
         <h2>Nuevo reto</h2>
-        <p className="muted">Un reto dura varios días: cada día que lo cumples, ganas sus puntos. En uno grupal, todo tu equipo lo cumple y suma a la racha del grupo.</p>
+        <p className="muted">Un reto dura varios días: cada día que lo cumples, ganas 10 XP. En uno grupal, todo tu equipo lo cumple y suma a la racha del grupo.</p>
         <form onSubmit={crearReto} className="form-stack">
           <div className="form-row">
             <label className="field"><span>Tipo de reto</span>
@@ -236,7 +239,7 @@ export default function Retos() {
             <Campo label="Fecha de fin" type="date" value={form.fecha_fin} min={form.fecha_inicio} onChange={cambiar('fecha_fin')} required />
           </div>
           <div className="form-row">
-            <Campo label="Puntos por día (XP)" type="number" min={0} max={1000} step={1} value={form.puntos_base} onChange={cambiar('puntos_base')} required />
+            <div className="field"><span>Recompensa automática</span><strong className="reto-xp">+10 XP por día cumplido</strong></div>
             <Campo label="Hora desde la que se puede cumplir (opcional)" type="time" value={form.hora_habilitacion} onChange={cambiar('hora_habilitacion')} />
           </div>
           <button className="primary full" disabled={saving}>{saving ? 'Guardando...' : 'Crear reto'}</button>
