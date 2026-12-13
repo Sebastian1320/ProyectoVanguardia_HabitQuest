@@ -19,6 +19,8 @@ export default function Grupos({ user }) {
   const [ranking, setRanking] = useState(null);
   const [canViewRanking, setCanViewRanking] = useState(false);
   const [period, setPeriod] = useState('semanal');
+  const [groupFilter, setGroupFilter] = useState('todos');
+  const [groupSearch, setGroupSearch] = useState('');
   const [form, setForm] = useState(GRUPO_INICIAL);
   const [privateInvite, setPrivateInvite] = useState({ grupo_id: '', codigo_invitacion: '' });
   const [failure, setFailure] = useState('');
@@ -142,17 +144,35 @@ export default function Grupos({ user }) {
   }
 
   const selected = groups.find(group => group.id === selectedId);
+  const visibleGroups = groups.filter(group => {
+    const member = Boolean(user && group.miembros.includes(user.id));
+    const matchesFilter = groupFilter === 'todos'
+      || (groupFilter === 'mios' && member)
+      || (groupFilter === 'disponibles' && !member && group.visibilidad === 'publico');
+    const search = groupSearch.trim().toLocaleLowerCase('es');
+    return matchesFilter && `${group.nombre} ${group.descripcion || ''}`.toLocaleLowerCase('es').includes(search);
+  });
+  const podium = ranking?.participantes.slice(0, 3) || [];
+  const otherParticipants = ranking?.participantes.slice(3) || [];
 
-  return <div className="groups-layout">
+  return <div className="groups-theme"><div className="groups-layout">
     <section className="panel groups-browser">
-      <div className="panel-title"><h2>Explorar grupos</h2><span className="counter">{groups.length} disponibles</span></div>
-      {groups.length ? <ul className="groups-list">{groups.map(group => {
+      <div className="panel-title"><div><span className="eyebrow">COMUNIDAD</span><h2>Explorar grupos</h2></div><span className="counter">{visibleGroups.length} de {groups.length}</span></div>
+      <label className="group-search"><span className="sr-only">Buscar grupos</span><span aria-hidden="true">⌕</span><input type="search" value={groupSearch} onChange={event => setGroupSearch(event.target.value)} placeholder="Buscar por nombre o descripción" /></label>
+      <div className="group-filters" role="group" aria-label="Filtrar grupos">
+        {[['todos', 'Todos'], ['mios', 'Mis grupos'], ['disponibles', 'Disponibles']].map(([value, label]) =>
+          <button type="button" className={groupFilter === value ? 'active' : ''} aria-pressed={groupFilter === value} onClick={() => setGroupFilter(value)} key={value}>{label}</button>
+        )}
+      </div>
+      {visibleGroups.length ? <ul className="groups-list">{visibleGroups.map(group => {
         const member = Boolean(user && group.miembros.includes(user.id));
         return <li className={`group-row${selectedId === group.id ? ' active' : ''}`} key={group.id}>
           <button type="button" className="group-select" onClick={() => setSelectedId(group.id)}>
-            <strong>{group.nombre}</strong>
-            <span>{group.descripcion || 'Sin descripción'}</span>
-            <small>{group.visibilidad} · {group.miembros.length} integrantes</small>
+            <span className="group-avatar" aria-hidden="true">{group.nombre.trim().charAt(0).toLocaleUpperCase('es')}</span>
+            <span className="group-copy"><strong>{group.nombre}</strong>
+              <span>{group.descripcion || 'Sin descripción'}</span>
+              <small><span className={`visibility-label ${group.visibilidad}`}>{group.visibilidad === 'publico' ? 'Público' : 'Privado'}</span><span>·</span>{group.miembros.length} integrantes</small>
+            </span>
           </button>
           {member
             ? <span className="tag">Integrante</span>
@@ -160,7 +180,7 @@ export default function Grupos({ user }) {
               {joiningId === group.id ? 'Uniéndote...' : 'Unirme'}
             </button>}
         </li>;
-      })}</ul> : <div className="empty"><strong>Aún no hay grupos</strong><p>Crea uno o vuelve a consultar más tarde.</p></div>}
+      })}</ul> : <div className="empty"><strong>{groups.length ? 'No encontramos grupos' : 'Aún no hay grupos'}</strong><p>{groups.length ? 'Prueba con otro filtro o término de búsqueda.' : 'Crea uno o vuelve a consultar más tarde.'}</p></div>}
     </section>
 
     <section className="panel group-create">
@@ -196,19 +216,32 @@ export default function Grupos({ user }) {
         {loadingDetails ? <p role="status" className="notice neutral">Cargando integrantes y puntos...</p> : <>
           <div className="group-columns">
             <div><h3>Integrantes <span className="counter">{members.length}</span></h3>
-              {members.length ? <ul className="member-list">{members.map(member => <li key={member.id}>
+              {members.length ? <ul className="member-list">{members.map(member => <li className={member.id === user?.id ? 'current-user' : ''} key={member.id}>
                 <span className="member-avatar">{member.nombre.trim().charAt(0).toUpperCase()}</span>
-                <span><strong>{member.nombre}</strong><small>Nivel {member.nivel} · {member.xp} XP acumulada</small></span>
+                <span className="member-copy"><strong>{member.nombre}</strong><small>Nivel {member.nivel} · {member.xp} XP acumulada</small></span>
+                {member.id === user?.id && <span className="you-badge">Tú</span>}
               </li>)}</ul> : <p className="muted">Este grupo todavía no tiene integrantes.</p>}
             </div>
             <div><h3>Ranking del grupo</h3>
-              {!canViewRanking ? <p className="muted">Únete al grupo para consultar su ranking.</p> : ranking?.participantes.length ? <ol className="ranking-list">{ranking.participantes.map(entry => <li key={entry.usuario_id}>
-                <span className="ranking-position">{entry.posicion}</span><strong>{entry.nombre}</strong><span>{entry.puntos} pts</span>
-              </li>)}</ol> : <p className="muted">Todavía no hay puntos en este período.</p>}
+              {!canViewRanking ? <p className="muted">Únete al grupo para consultar su ranking.</p> : ranking?.participantes.length ? <>
+                <p className="ranking-caption">Quienes más avanzaron · {PERIODOS.find(([value]) => value === period)?.[1].toLocaleLowerCase('es')}</p>
+                <ol className={`podium-grid podium-count-${podium.length}`} aria-label="Podio de participantes">
+                  {[podium[1], podium[0], podium[2]].filter(Boolean).map(entry => <li className={`podium-card place-${entry.posicion}${entry.usuario_id === user?.id ? ' current-user' : ''}`} key={entry.usuario_id}>
+                    <span className="podium-medal" aria-hidden="true">{entry.posicion === 1 ? '🥇' : entry.posicion === 2 ? '🥈' : '🥉'}</span>
+                    <span className="podium-avatar">{entry.nombre.trim().charAt(0).toLocaleUpperCase('es')}</span>
+                    <strong>{entry.nombre}</strong>
+                    {entry.usuario_id === user?.id && <span className="you-badge">Tú</span>}
+                    <span className="podium-points">{entry.puntos} <small>pts</small></span>
+                  </li>)}
+                </ol>
+                {otherParticipants.length > 0 && <ol className="ranking-list" start={4}>{otherParticipants.map(entry => <li className={entry.usuario_id === user?.id ? 'current-user' : ''} key={entry.usuario_id}>
+                  <span className="ranking-position">{entry.posicion}</span><strong>{entry.nombre}</strong>{entry.usuario_id === user?.id && <span className="you-badge">Tú</span>}<span>{entry.puntos} pts</span>
+                </li>)}</ol>}
+              </> : <p className="muted">Todavía no hay puntos en este período.</p>}
             </div>
           </div>
         </>}
       </> : <div className="empty"><strong>Selecciona un grupo</strong><p>Elige uno de la lista para ver sus integrantes y puntos.</p></div>}
     </section>
-  </div>;
+  </div></div>;
 }
