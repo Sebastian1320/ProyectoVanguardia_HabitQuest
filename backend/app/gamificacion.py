@@ -8,27 +8,30 @@ from sqlalchemy.orm import Session
 
 from .models import UsuarioDB
 from .models_retos import CumplimientoDB
-from .schemas_retos import EstadisticasCompletas
+from .schemas_retos import EstadisticasCompletas, InsigniaEstado, RecompensaEstado
 
 ZONA = ZoneInfo(os.getenv('APP_TZ', 'America/Tegucigalpa'))
 XP_POR_NIVEL = 100
 
-# (nivel mínimo, recompensa)
+# (nivel mínimo, icono, recompensa)
 RECOMPENSAS = [
-    (2, 'Avatar explorador'),
-    (3, 'Marco de perfil bronce'),
-    (5, 'Título: Constante'),
-    (8, 'Marco de perfil plata'),
-    (10, 'Título: Maestro de hábitos'),
+    (2, '🧭', 'Avatar explorador'),
+    (3, '🥉', 'Marco de perfil bronce'),
+    (5, '🏷️', 'Título: Constante'),
+    (8, '🥈', 'Marco de perfil plata'),
+    (10, '👑', 'Título: Maestro de hábitos'),
 ]
 
-# (insignia, función que recibe cumplimientos, racha máxima y devuelve True si se gana)
+# (insignia, icono, cómo se gana, función que recibe cumplimientos y racha máxima y devuelve True si se gana)
 INSIGNIAS = [
-    ('Primer paso', lambda total, racha: total >= 1),
-    ('Constante (3 días seguidos)', lambda total, racha: racha >= 3),
-    ('Imparable (7 días seguidos)', lambda total, racha: racha >= 7),
-    ('Veterano (25 retos)', lambda total, racha: total >= 25),
+    ('Primer paso', '🌱', 'Cumple tu primer reto', lambda total, racha: total >= 1),
+    ('Constante (3 días seguidos)', '🔥', 'Cumple retos 3 días seguidos', lambda total, racha: racha >= 3),
+    ('Imparable (7 días seguidos)', '⚡', 'Cumple retos 7 días seguidos', lambda total, racha: racha >= 7),
+    ('Veterano (25 retos)', '🏅', 'Completa 25 retos en total', lambda total, racha: total >= 25),
 ]
+
+# (nivel mínimo, título que se muestra junto al nivel)
+TITULOS = [(1, 'Novato'), (3, 'Aprendiz'), (5, 'Constante'), (8, 'Experto'), (10, 'Maestro de hábitos')]
 
 
 def ahora_local() -> datetime:
@@ -37,6 +40,10 @@ def ahora_local() -> datetime:
 
 def nivel_para(xp: int) -> int:
     return 1 + max(xp, 0) // XP_POR_NIVEL
+
+
+def titulo_para(nivel: int) -> str:
+    return [titulo for minimo, titulo in TITULOS if nivel >= minimo][-1]
 
 
 def aplicar_xp(user: UsuarioDB, puntos: int) -> None:
@@ -75,10 +82,19 @@ def estadisticas(db: Session, user: UsuarioDB) -> EstadisticasCompletas:
         retos_completados=total,
         racha_dias=actual,
         racha_maxima=maxima,
-        insignias=[nombre for nombre, gana in INSIGNIAS if gana(total, maxima)],
+        insignias=[nombre for nombre, _, _, gana in INSIGNIAS if gana(total, maxima)],
         xp_nivel_actual=user.xp % XP_POR_NIVEL,
         xp_para_siguiente=XP_POR_NIVEL,
-        recompensas=[nombre for nivel, nombre in RECOMPENSAS if user.nivel >= nivel],
+        recompensas=[nombre for nivel, _, nombre in RECOMPENSAS if user.nivel >= nivel],
+        titulo_nivel=titulo_para(user.nivel),
+        catalogo_insignias=[
+            InsigniaEstado(nombre=nombre, icono=icono, descripcion=descripcion, desbloqueada=gana(total, maxima))
+            for nombre, icono, descripcion, gana in INSIGNIAS
+        ],
+        catalogo_recompensas=[
+            RecompensaEstado(nombre=nombre, icono=icono, nivel=nivel, desbloqueada=user.nivel >= nivel)
+            for nivel, icono, nombre in RECOMPENSAS
+        ],
     )
 
 

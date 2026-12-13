@@ -1,32 +1,94 @@
-/* Estilos de Retos y Progreso, se reutilizan la paleta y las clases de style.css */
-.rt-xp-panel{display:flex;align-items:center;gap:20px;margin-bottom:22px}
-.rt-xp-panel .xp-bar-wrap{flex:1;min-width:0}
-.level-badge{width:64px;height:64px;flex-shrink:0;display:grid;place-items:center;background:#29243c;color:#c8b3ff;border-radius:20px;font-weight:900;font-size:28px}
-.rt-level-head{display:flex;align-items:center;gap:16px;margin-bottom:22px}
-.rt-level-head h2{margin:4px 0 0}
-.rt-gap{margin-top:22px}
-.rt-stack{display:grid;gap:22px;align-content:start}
+/* Estilos de Retos y Progreso. Reutilizan la paleta del tema definida en style.css
+   (var(--accent), var(--surface), var(--line)...) para que todo se vea igual que el resto. */
 
-.xp-bar-wrap{display:grid;gap:9px}
-.xp-bar-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
-.xp-level{font-size:13px;font-weight:800;color:#e3d6ff}
-.xp-bar{height:12px;background:#292c3b;border-radius:20px;overflow:hidden}
-.xp-bar span{display:block;height:100%;background:linear-gradient(90deg,#7549d3,#b494ff);border-radius:20px;transition:width .5s ease}
+/* Tarjetas de resumen */
+.rt-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px;margin-bottom:22px}
+.rt-card{display:flex;align-items:center;gap:14px;margin:0;padding:18px;min-width:0}
+.rt-card>div{display:grid;gap:4px;min-width:0;flex:1}
+.rt-card-label{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.rt-card-value{font-size:22px;font-weight:900;line-height:1.1;color:var(--text)}
+.rt-card small{font-size:11px;color:var(--muted)}
+.rt-card-emoji{width:52px;height:52px;flex-shrink:0;display:grid;place-items:center;border-radius:16px;background:var(--accent-soft);font-size:26px}
+.level-badge{width:64px;height:64px;flex-shrink:0;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);border-radius:20px;font-weight:900;font-size:28px}
+.rt-card .level-badge{width:52px;height:52px;border-radius:16px;font-size:24px}
+.ring{width:68px;height:68px;flex-shrink:0}
+.ring-track{fill:none;stroke:var(--line);stroke-width:8}
+.ring-fill{fill:none;stroke:var(--accent);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.ring-text{fill:var(--text);font-size:15px;font-weight:800}
 
-.reto-xp{font-size:11px;font-weight:800;color:#c8b3ff;background:#29243c;border-radius:8px;padding:6px 8px;white-space:nowrap}
+/* Barra de XP */
+.xp-bar{height:12px;background:var(--line);border-radius:20px;overflow:hidden}
+.xp-bar.mini{height:7px;margin:3px 0}
+.xp-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent-strong),#b494ff);border-radius:20px;transition:width .5s ease}
+
+/* Mensaje de celebración */
+.celebracion{position:relative;display:flex;align-items:center;gap:16px;margin-bottom:22px;padding:18px 52px 18px 20px;border:1px solid #5b4b8c;border-radius:18px;background:linear-gradient(135deg,#2c2150,#1d1b2e);animation:rt-aparecer .45s ease-out}
+.celebracion-emoji{font-size:36px;line-height:1}
+.celebracion h3{margin:0 0 4px;font-size:17px;color:#fff}
+.celebracion p{margin:0;font-size:13px;color:var(--accent-text)}
+.celebracion ul{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.celebracion li{padding:6px 10px;border-radius:20px;background:#ffffff14;font-size:12px;color:var(--text)}
+.celebracion-cerrar{position:absolute;top:10px;right:12px;width:30px;height:30px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:20px;line-height:1}
+.celebracion-cerrar:hover{background:#ffffff14;color:var(--text)}
+@keyframes rt-aparecer{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.celebracion{animation:none}.xp-bar span,.ring-fill{transition:none}}
+
+/* Retos como tarjetas con borde de color según su estado */
+.habit-row.reto-card{flex-wrap:wrap;margin-bottom:12px;padding:16px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;background:var(--surface-raised)}
+.habit-row.reto-card:last-child{margin-bottom:0;border:1px solid var(--line);border-left-width:4px}
+.habit-row.reto-card.reto-activo{border-left-color:#3f9c78}
+.habit-row.reto-card.reto-programado{border-left-color:#4c78b8}
+.habit-row.reto-card.reto-finalizado{border-left-color:#4a4f63}
+.habit-row.reto-card.reto-hecho{border-left-color:var(--accent-strong)}
+.reto-meta{font-size:11px;color:var(--muted)}
+.reto-progreso{display:block;height:6px;margin-top:6px;border-radius:20px;background:var(--line);overflow:hidden}
+.reto-progreso>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#3f9c78,#7fe0b5);transition:width .5s ease}
+.reto-hecho .reto-progreso>span{background:linear-gradient(90deg,var(--accent-strong),#b494ff)}
+.reto-xp{font-size:11px;font-weight:800;color:var(--accent-text);background:var(--accent-soft);border-radius:8px;padding:6px 8px;white-space:nowrap}
 .frequency.estado-activo{background:#20352e;color:#a6e2c5}
 .frequency.estado-programado{background:#202a3a;color:#aec8f1}
 .frequency.estado-finalizado{background:#252735;color:#a3a8b7}
-.complete-btn{border:0;border-radius:9px;padding:9px 13px;background:#7549d3;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+.frequency{text-transform:capitalize}
+.complete-btn{border:0;border-radius:9px;padding:9px 13px;background:var(--accent-strong);color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
 .complete-btn:hover:not(:disabled){background:#885de5}
+.complete-btn:disabled:not(.done){background:#2a2d3d;color:#9aa0b3}
 .complete-btn.done{background:#20352e;color:#a6e2c5}
-.reto-meta{font-size:11px;color:#9298aa}
+
+/* Insignias y recompensas */
+.insignia-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 0;padding:0;list-style:none}
+.insignia-card{display:grid;gap:10px;justify-items:start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-raised)}
+.insignia-icono{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:var(--accent-soft);font-size:24px}
+.insignia-card strong{display:block;font-size:13px;color:var(--text)}
+.insignia-card small{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+.insignia-card.ganada{border-color:#5b4b8c;background:linear-gradient(160deg,#2a2342,var(--surface-raised))}
+.insignia-card.bloqueada{border-style:dashed}
+.insignia-card.bloqueada .insignia-icono,.reto-reward.bloqueada .habit-icon{filter:grayscale(1) opacity(.6)}
+.reto-reward .habit-icon{font-size:20px}
+.rt-siguiente{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:12px}
+.rt-siguiente strong{color:var(--text)}
+
+/* Panel del equipo en retos grupales */
+.habit-row.reto-card>.equipo{flex:0 0 100%}
+.equipo{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-input)}
+.equipo.completo{border-color:#5b4b8c;background:linear-gradient(135deg,#241d3d,var(--surface-input))}
+.equipo-cabecera{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:700;color:var(--accent-text)}
+.equipo-miembros{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+.equipo-miembros li{display:grid;justify-items:center;gap:3px;width:52px}
+.equipo-avatar{position:relative;width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--line);border-radius:50%;background:var(--surface-raised);color:var(--muted);font-size:11px;font-weight:800}
+.equipo-avatar b{position:absolute;right:-5px;bottom:-4px;width:16px;height:16px;display:grid;place-items:center;border-radius:50%;background:var(--accent-strong);color:#fff;font-size:10px}
+.equipo-miembros li.hecho .equipo-avatar{border-color:var(--accent);color:var(--accent-text);background:var(--accent-soft)}
+.equipo-miembros li.yo .equipo-nombre{color:var(--text);font-weight:800}
+.equipo-nombre{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--muted)}
+.equipo-barra{height:6px;border-radius:20px;background:var(--line);overflow:hidden}
+.equipo-barra>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent-strong),#b494ff);transition:width .5s ease}
+.frequency.grupal{background:var(--accent-soft);color:var(--accent-text)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.equipo-barra>span{transition:none}}
 
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.notice.reward{background:#2c2618;color:#f0d48b}
 
 @media(max-width:560px){
-  .rt-xp-panel{flex-direction:column;align-items:flex-start}
-  .form-row{grid-template-columns:1fr}
-  .habit-row .reto-xp,.habit-row .complete-btn{margin-left:52px}
+  .form-row,.insignia-grid{grid-template-columns:1fr}
+  .celebracion{align-items:flex-start;padding-right:44px}
+  .habit-row.reto-card .reto-xp,.habit-row.reto-card .complete-btn{margin-left:52px}
 }
