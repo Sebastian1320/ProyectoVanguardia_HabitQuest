@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from .. import gamificacion
 from ..db import get_db
-from ..models import UsuarioDB
+from ..models import GrupoDB, UsuarioDB, grupo_miembros
 from ..models_retos import CumplimientoDB, RetoDB
 from ..schemas import Error
-from ..schemas_retos import Cumplimiento, CumplimientoCrear, Reto, RetoCrear
+from ..schemas_retos import Cumplimiento, CumplimientoCrear, MiembroProgreso, ProgresoGrupal, Reto, RetoCrear
 from ..security import current_user
 
 router = APIRouter(prefix='/retos', tags=['Retos'])
@@ -42,30 +42,39 @@ def serializar_cumplimiento(c: CumplimientoDB) -> Cumplimiento:
     )
 
 
-def usuario_puede_ver(reto: RetoDB, user: UsuarioDB) -> bool:
+def es_miembro(db: Session, grupo_id: int | None, user: UsuarioDB) -> bool:
+    if grupo_id is None:
+        return False
+    return db.scalar(select(grupo_miembros.c.usuario_id).where(
+        grupo_miembros.c.grupo_id == grupo_id, grupo_miembros.c.usuario_id == user.id)) is not None
+
+
+def usuario_puede_ver(db: Session, reto: RetoDB, user: UsuarioDB) -> bool:
     if reto.modalidad == 'individual':
         return reto.creador_id == user.id
-    # TODO un reto grupal lo ven los miembros de reto.grupo_id. cuando haya avance
-    return False
+    # Un reto grupal lo ven los miembros de su grupo.
+    return es_miembro(db, reto.grupo_id, user)
 
 
 def obtener_reto_visible(db: Session, reto_id: int, user: UsuarioDB) -> RetoDB:
     reto = db.get(RetoDB, reto_id)
     if reto is None:
         raise HTTPException(status_code=404, detail='Reto no encontrado')
-    if not usuario_puede_ver(reto, user):
+    if not usuario_puede_ver(db, reto, user):
         raise HTTPException(status_code=403, detail='No tienes acceso a este reto')
     return reto
 
 
 @router.post('', response_model=Reto, status_code=status.HTTP_201_CREATED,
-             responses={501: {'model': Error}})
+             responses={403: {'model': Error}, 404: {'model': Error}})
 def crear_reto(datos: RetoCrear, user: UsuarioDB = Depends(current_user), db: Session = Depends(get_db)):
     if datos.modalidad == 'grupal':
-        # TODO (validar que user es miembro de datos.grupo_id y quitar este bloque. cuando haya avance
-        raise HTTPException(status_code=501, detail='Los retos grupales estarán disponibles al integrar el módulo de grupos')
+        if db.get(GrupoDB, datos.grupo_id) is None:
+            raise HTTPException(status_code=404, detail='Grupo no encontrado')
+        if not es_miembro(db, datos.grupo_id, user):
+            raise HTTPException(status_code=403, detail='Solo los miembros del grupo pueden crear retos grupales')
     reto = RetoDB(
-        creador_id=user.id, titulo=datos.titulo, modalidad=datos.modalidad, grupo_id=None,
+        creador_id=user.id, titulo=datos.titulo, modalidad=datos.modalidad, grupo_id=datos.grupo_id,
         descripcion=datos.descripcion.strip() if datos.descripcion else None,
         fecha_inicio=datos.fecha_inicio, fecha_fin=datos.fecha_fin,
         hora_habilitacion=datos.hora_habilitacion, puntos_base=datos.puntos_base,
@@ -89,7 +98,7 @@ def listar_retos(
     if grupo_id:
         consulta = consulta.where(RetoDB.grupo_id == grupo_id)
     retos = db.scalars(consulta).all()
-    return [serializar_reto(r) for r in retos if usuario_puede_ver(r, user)]
+    return [serializar_reto(r) for r in retos if usuario_puede_ver(db, r, user)]
 
 
 @router.get('/{retoId}', response_model=Reto)
@@ -137,3 +146,35 @@ def listar_cumplimientos(retoId: int, user: UsuarioDB = Depends(current_user), d
         select(CumplimientoDB).where(CumplimientoDB.reto_id == reto.id, CumplimientoDB.usuario_id == user.id)
         .order_by(CumplimientoDB.fecha.desc())).all()
     return [serializar_cumplimiento(c) for c in filas]
+
+
+@router.get('/{retoId}/progreso-grupal', response_model=ProgresoGrupal, tags=['Retos grupales'],
+            responses={400: {'model': Error}, 403: {'model': Error}, 404: {'model': Error}})
+def progreso_grupal(retoId: int, user: UsuarioDB = Depends(current_user), db: Session = Depends(get_db)):
+    """Quién del grupo ya cumplió hoy y la racha del equipo (días seguidos en que cumplieron todos)."""
+    reto = obtener_reto_visible(db, retoId, user)
+    if reto.modalidad != 'grupal':
+        raise HTTPException(status_code=400, detail='Este reto no es grupal')
+    grupo = db.get(GrupoDB, reto.grupo_id)
+    miembros = sorted(grupo.miembros, key=lambda m: m.id)
+    ids = {m.id for m in miembros}
+    filas = db.execute(
+        select(CumplimientoDB.usuario_id, CumplimientoDB.fecha)
+        .where(CumplimientoDB.reto_id == reto.id, CumplimientoDB.estado == 'validado')).all()
+    hoy = gamificacion.ahora_local().date()
+    por_dia: dict = {}
+    por_usuario: dict[int, int] = {}
+    for usuario_id, fecha in filas:
+        if usuario_id not in ids:
+            continue
+        por_dia.setdefault(fecha, set()).add(usuario_id)
+        por_usuario[usuario_id] = por_usuario.get(usuario_id, 0) + 1
+    dias_completos = {dia for dia, quienes in por_dia.items() if quienes == ids}
+    racha, maxima = gamificacion.calcular_rachas(dias_completos, hoy)
+    hoy_quienes = por_dia.get(hoy, set())
+    return ProgresoGrupal(
+        reto_id=reto.id, grupo_id=grupo.id, grupo_nombre=grupo.nombre,
+        total_miembros=len(miembros), cumplieron_hoy=len(hoy_quienes), racha_grupo=racha, racha_grupo_maxima=maxima,
+        miembros=[MiembroProgreso(usuario_id=m.id, nombre=m.nombre, cumplio_hoy=m.id in hoy_quienes,
+                                  dias_cumplidos=por_usuario.get(m.id, 0)) for m in miembros],
+    )

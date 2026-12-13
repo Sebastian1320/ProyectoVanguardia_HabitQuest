@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from .. import gamificacion
 from ..db import get_db
 from ..models import GrupoDB, UsuarioDB, grupo_miembros
-from ..models_retos import CumplimientoDB
+from ..models_retos import CumplimientoDB, RetoDB
 from ..schemas import Usuario
 from ..schemas_grupos import Grupo, GrupoCrear, MensajeGrupo, Ranking, RankingEntrada, UnirseGrupo
 from ..security import current_user
@@ -135,6 +135,7 @@ def ranking_grupo(
     cumplimiento_filtros = [
         CumplimientoDB.usuario_id == UsuarioDB.id,
         CumplimientoDB.estado == 'validado',
+        CumplimientoDB.reto_id.in_(select(RetoDB.id).where(RetoDB.grupo_id == grupo.id)),
     ]
     if periodo == 'semanal':
         inicio = hoy - timedelta(days=hoy.weekday())

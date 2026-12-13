@@ -65,9 +65,45 @@ class Cumplimiento(BaseModel):
     puntos_otorgados: int = 0
 
 
+class InsigniaEstado(BaseModel):
+    nombre: str
+    icono: str
+    descripcion: str
+    desbloqueada: bool
+
+
+class RecompensaEstado(BaseModel):
+    nombre: str
+    icono: str
+    nivel: int  # nivel mínimo para desbloquearla
+    desbloqueada: bool
+
+
 class EstadisticasCompletas(Estadisticas):
     """Estadisticas de Sebastian + campos de gamificación (solo agrega, no cambia nada)."""
     racha_maxima: int = 0
     xp_nivel_actual: int = 0       # XP acumulada dentro del nivel actual
     xp_para_siguiente: int = 100   # XP que dura cada nivel
     recompensas: list[str] = []
+    titulo_nivel: str = 'Novato'
+    catalogo_insignias: list[InsigniaEstado] = []
+    catalogo_recompensas: list[RecompensaEstado] = []
+
+
+
+class MiembroProgreso(BaseModel):
+    usuario_id: int
+    nombre: str
+    cumplio_hoy: bool
+    dias_cumplidos: int
+
+
+class ProgresoGrupal(BaseModel):
+    reto_id: int
+    grupo_id: int
+    grupo_nombre: str
+    total_miembros: int
+    cumplieron_hoy: int
+    racha_grupo: int          # días seguidos en que TODOS los miembros cumplieron
+    racha_grupo_maxima: int
+    miembros: list[MiembroProgreso]
